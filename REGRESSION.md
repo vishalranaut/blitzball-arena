@@ -17,3 +17,7 @@ Aim the ball at a side wall outside the goal opening. Expect the horizontal velo
 ## Temporary power effects
 
 Collect a speed pickup and compare movement over equal time intervals before, during and after the effect. Expect a return to normal speed after expiry.
+
+## Fullscreen transitions
+
+Enter fullscreen mid-match and exit with Escape. Check the score, canvas proportions and the next movement input after returning.
