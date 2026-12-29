@@ -5,3 +5,7 @@ See [README.md](./README.md) for project context. Use a local test environment a
 ## Goal accounting
 
 Drive the ball across the goal line once. Wait through the reset and check for one point on the scoring side with no second increment.
+
+## Pause during play
+
+Pause a moving ball away from the walls. Wait two seconds and compare the ball position and score before resuming play.
