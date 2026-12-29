@@ -133,7 +133,7 @@ export default function Game() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [score, setScore] = useState({ player: 0, ai: 0 });
   const [timeLeft, setTimeLeft] = useState(180);
-  const [gameOver, setGameOver] = useState(false);
+  const gameOver = timeLeft === 0;
   const [powerUps, setPowerUps] = useState<PowerUp[]>([]);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [kickPower, setKickPower] = useState(0);
@@ -189,7 +189,6 @@ export default function Game() {
   const resetGame = () => {
     setScore({ player: 0, ai: 0 });
     setTimeLeft(180);
-    setGameOver(false);
     setPowerUps([]);
     setKickPower(0);
     setIsCharging(false);
@@ -201,7 +200,11 @@ export default function Game() {
     player.vx = 0;
     player.vy = 0;
     player.direction = 1;
-    
+    player.radius = PLAYER_RADIUS;
+    player.maxSpeed = BASE_PLAYER_SPEED * SPRINT_MULTIPLIER;
+    const keys = gameStateRef.current.keys;
+    keys.up = keys.down = keys.left = keys.right = keys.space = keys.shift = false;
+
     ai.x = (CANVAS_WIDTH / 4) * 3;
     ai.y = CANVAS_HEIGHT / 2;
     ai.vx = 0;
@@ -218,7 +221,33 @@ export default function Game() {
     setIsPaused(true);
   };
 
+  // The animation effect also runs when kick power and pickups change.
+  // Keep the match clock alive across those renders.
   useEffect(() => {
+    if (gameOver || isPaused) return;
+    const timer = window.setInterval(() => {
+      setTimeLeft(prev => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [gameOver, isPaused]);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await canvasRef.current?.requestFullscreen();
+    } catch (error) {
+      console.error('Fullscreen request failed:', error);
+    }
+  };
+
+  useEffect(() => {
+    const sync = () => setIsFullscreen(document.fullscreenElement === canvasRef.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  useEffect(() => {
+    if (gameOver) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -226,7 +255,6 @@ export default function Game() {
     if (!ctx) return;
 
     let animationFrameId: number;
-    let lastTime = performance.now();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F11') {
@@ -294,20 +322,6 @@ export default function Game() {
       }
     };
 
-    const toggleFullscreen = async () => {
-      if (!document.fullscreenElement) {
-        try {
-          await canvas.requestFullscreen();
-          setIsFullscreen(true);
-        } catch (err) {
-          console.error('Error attempting to enable fullscreen:', err);
-        }
-      } else {
-        await document.exitFullscreen();
-        setIsFullscreen(false);
-      }
-    };
-
     const spawnPowerUp = () => {
       if (Math.random() < 0.005 && powerUps.length < 2) {
         const types: PowerUp['type'][] = ['speed', 'sticky', 'giant'];
@@ -340,6 +354,7 @@ export default function Game() {
     };
 
     const updatePowerUps = () => {
+      if (!powerUps.some(p => p.startTime != null && Date.now() - p.startTime >= p.duration)) return;
       setPowerUps(prev => prev.filter(powerUp => {
         if (!powerUp.active || !powerUp.startTime) return true;
         if (Date.now() - powerUp.startTime >= powerUp.duration) {
@@ -358,15 +373,11 @@ export default function Game() {
       }));
     };
 
-    const updateGame = (timestamp: number) => {
+    const updateGame = () => {
       if (isPaused) {
-        lastTime = timestamp;
         animationFrameId = requestAnimationFrame(updateGame);
         return;
       }
-
-      const deltaTime = timestamp - lastTime;
-      lastTime = timestamp;
 
       if (isCharging && kickPower < MAX_KICK_POWER) {
         setKickPower(prev => Math.min(prev + KICK_CHARGE_RATE, MAX_KICK_POWER));
@@ -581,24 +592,10 @@ export default function Game() {
     window.addEventListener('keyup', handleKeyUp);
     animationFrameId = requestAnimationFrame(updateGame);
 
-    const timer = setInterval(() => {
-      if (!isPaused) {
-        setTimeLeft(prev => {
-          if (prev <= 1) {
-            setGameOver(true);
-            clearInterval(timer);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }
-    }, 1000);
-
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       cancelAnimationFrame(animationFrameId);
-      clearInterval(timer);
     };
   }, [gameOver, powerUps, isCharging, kickPower, isPaused]);
 
@@ -658,7 +655,7 @@ export default function Game() {
           Reset
         </button>
         <button
-          onClick={() => canvasRef.current?.requestFullscreen()}
+          onClick={toggleFullscreen}
           className="flex items-center gap-2 px-4 py-2 bg-gray-700 rounded-lg hover:bg-gray-600 transition-colors text-white"
         >
           {isFullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
