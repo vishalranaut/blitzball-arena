@@ -13,3 +13,7 @@ Pause a moving ball away from the walls. Wait two seconds and compare the ball p
 ## Wall contact
 
 Aim the ball at a side wall outside the goal opening. Expect the horizontal velocity to reverse and the score to remain unchanged.
+
+## Temporary power effects
+
+Collect a speed pickup and compare movement over equal time intervals before, during and after the effect. Expect a return to normal speed after expiry.
