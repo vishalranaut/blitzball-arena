@@ -9,3 +9,7 @@ Drive the ball across the goal line once. Wait through the reset and check for o
 ## Pause during play
 
 Pause a moving ball away from the walls. Wait two seconds and compare the ball position and score before resuming play.
+
+## Wall contact
+
+Aim the ball at a side wall outside the goal opening. Expect the horizontal velocity to reverse and the score to remain unchanged.
